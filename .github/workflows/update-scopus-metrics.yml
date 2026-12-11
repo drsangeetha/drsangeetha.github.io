@@ -17,6 +17,36 @@ jobs:
           python-version: '3.12'
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Diagnose Scopus API access
+        env:
+          SCOPUS_API_KEY: ${{ secrets.SCOPUS_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          key = os.environ.get("SCOPUS_API_KEY")
+
+          if not key:
+              raise SystemExit("ERROR: SCOPUS_API_KEY secret is missing.")
+
+          url = "https://api.elsevier.com/content/abstract/citation-count"
+          headers = {
+              "X-ELS-APIKey": key,
+              "Accept": "application/json"
+          }
+          params = {"doi": "10.1016/j.jbc.2025.108491"}
+
+          response = requests.get(
+              url, headers=headers, params=params, timeout=30
+          )
+
+          print("HTTP status:", response.status_code)
+          print("Response:", response.text[:1000])
+
+          if response.status_code != 200:
+              raise SystemExit("Scopus API diagnostic failed.")
+          PY
       - name: Retrieve Scopus metrics
         env:
           SCOPUS_API_KEY: ${{ secrets.SCOPUS_API_KEY }}
